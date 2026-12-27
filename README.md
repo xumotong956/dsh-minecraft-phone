@@ -83,7 +83,7 @@ mc_phone_status
 
 [![cover](assets/cover.jpg)](assets/dsh_minecraft_phone.mp4)
 
-2:49 · 1080p · 中文字幕 · [Bilibili 投稿信息](docs/BILIBILI.md)
+2:17 · 1080p · 中文字幕 · [Bilibili 投稿信息](docs/BILIBILI.md)
 
 ## Repository layout
 
