@@ -1,5 +1,7 @@
 # dsh-minecraft-phone
 
+[![GitHub](https://img.shields.io/badge/GitHub-xumotong956%2Fdsh--minecraft--phone-24292f?logo=github)](https://github.com/xumotong956/dsh-minecraft-phone)
+
 > Run **real Minecraft: Java Edition** (and Forge modpacks) inside an Android phone's proot Linux, orchestrated by [DeepSeek Harness](https://github.com/deepseek-ai) as a plugin.
 
 This is the method extracted from a real experiment: ARM64 Android phone, no GPU, no display, Prism 12 refuses an offline account — and still a **Forge 1.20.1 / 47.4.20 modpack with 258 mods** reached its title screen, and a Minecraft server on the LAN (`10.39.94.7:25565`) was discovered with a Forge status ping.
