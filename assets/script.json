@@ -1,0 +1,14 @@
+[
+ {"id":"S01","title":"在安卓手机里跑真·Minecraft","kicker":"DSH 插件 · 258 个模组","text":"没有显卡，没有显示器，只有一台安卓手机。它刚刚跑起了真正的 Minecraft Java 版，还加载了 258 个模组。","visual":"forge"},
+ {"id":"S02","title":"条件有多苛刻","kicker":"Android proot · ARM64 · 无 GPU","text":"环境很苛刻：Android 手机里的 Ubuntu proot，ARM64，八核 CPU，没有 GPU。DSH 自己还占着大约十一 G 内存；官方启动器根本没有 Linux ARM64。","visual":"env"},
+ {"id":"S03","title":"只有三步","kicker":"ARM 启动器 + 虚拟屏 + 软件 OpenGL","text":"办法只有三步：一个 ARM64 启动器，一块虚拟屏幕，再加软件 OpenGL。剩下的，就是整合包、离线账号和一点耐心。","visual":"steps"},
+ {"id":"S04","title":"第一步：造一块屏幕","kicker":"Xvfb + x11vnc + noVNC","text":"第一步，造屏幕。Xvfb 开一块虚拟屏，x11vnc 把它送出去，noVNC 在浏览器里显示。命令就两行，游戏窗口没有显示器也能看见。","visual":"display"},
+ {"id":"S05","title":"第二步：软件显卡","kicker":"llvmpipe 崩 → softpipe 活","text":"第二步，软件显卡。llvmpipe 跑了十二秒，直接崩溃在 libgallium；换成 softpipe 就好了，很慢，但能进主菜单。","visual":"gl"},
+ {"id":"S06","title":"第三步：账号","kicker":"Prism 12 的限制 vs PineconeMC","text":"第三步，账号。Prism 12 的离线账号，必须先绑一个拥有正版的微软账号；我换成 PineconeMC，也就是 ElyPrism 的 11.1.2 分支，直接加离线账号 Player，完整模式，多人按钮就出来了。","visual":"account"},
+ {"id":"S07","title":"第四步：258 个模组","kicker":"Forge 1.20.1 / 47.4.20","text":"第四步，整合包。《诡厄使徒：诸神黄昏》1.1.5，Forge 1.20.1 和 47.4.20，230 个模组，1.04G，加上 overrides 1.3G。第一次启动 381 秒，左下角出现 258 个模组已加载。","visual":"forge"},
+ {"id":"S08","title":"第五步：找到服务器","kicker":"10.39.94.7:25565","text":"第五步，服务器。扫热点网段，10.39.94.7 的 25565 返回了 Forge 状态数据。客户端用离线账号，准备进服；联机这一步，录制时还没最终验证。","visual":"server"},
+ {"id":"S09","title":"做成 DSH 插件","kicker":"dsh-minecraft-phone","text":"我把整套方法做成了一个 DSH 插件，叫 dsh-minecraft-phone。检查环境、导入整合包、启动游戏、看状态、停止，五个工具。","visual":"plugin"},
+ {"id":"S10","title":"开源地址","kicker":"MIT · 指南 / 脚本 / 踩坑记录","text":"仓库在 github.com/xumotong956/dsh-minecraft-phone，MIT 开源，里面有详细指南、脚本和踩坑记录。安装就是 dsh plugin add 一行。","visual":"repo"},
+ {"id":"S11","title":"把丑话说在前面","kicker":"慢 · 吃内存 · 非官方","text":"也要说清楚：CPU 软渲染很慢，内存能吃到四到十一 G，258 个模组启动六分钟；离线账号只适合离线和私服；这不是官方支持。","visual":"limits"},
+ {"id":"S12","title":"你敢不敢也试一下","kicker":"仓库地址在简介","text":"手机跑真 Minecraft，难的不是启动，是把每一步坑都说清楚。仓库地址在简介，你用手机跑过什么离谱的东西？评论区见。","visual":"outro"}
+]

@@ -79,6 +79,12 @@ mc_phone_status
 - **Screens/CPU**: on a phone, starting a 258-mod pack takes minutes; use a small vanilla/Fabric instance if you just want to test.
 - **Modpack compatibility**: the client must match the server's mod set; a Forge 1.20.1 pack is not the same as a 1.21.x instance.
 
+## Video
+
+[![cover](assets/cover.jpg)](assets/dsh_minecraft_phone.mp4)
+
+2:49 · 1080p · 中文字幕 · [Bilibili 投稿信息](docs/BILIBILI.md)
+
 ## Repository layout
 
 ```
@@ -88,6 +94,8 @@ scripts/mcctl             check/launch/status/stop/import CLI
 scripts/import_mrpack.py  Modrinth .mrpack importer
 docs/MC-GUIDE.md          detailed setup + pitfalls
 docs/VIDEO-SCRIPT.md      video script for the plugin
+docs/BILIBILI.md          Bilibili title/description/tags
+assets/                   screenshots, video, cover, SRT
 cordis.patch.yml          bundle patch
 icon.svg                  plugin icon
 ```
