@@ -4,6 +4,11 @@
 
 This is the method extracted from a real experiment: ARM64 Android phone, no GPU, no display, Prism 12 refuses an offline account — and still a **Forge 1.20.1 / 47.4.20 modpack with 258 mods** reached its title screen, and a Minecraft server on the LAN (`10.39.94.7:25565`) was discovered with a Forge status ping.
 
+
+![Forge 1.20.1 title screen with 258 mods on an Android phone](assets/forge-menu.png)
+
+*Forge 1.20.1-47.4.20 + 258 mods reached its title screen on an Android proot phone, rendered through Xvfb + softpipe and viewed over noVNC.*
+
 ## What it gives you
 
 A DSH host plugin (`dsh-minecraft-phone`) with tools:
