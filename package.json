@@ -1,0 +1,13 @@
+{
+  "name": "dsh-minecraft-phone",
+  "version": "0.1.0",
+  "description": "Run real Minecraft Java Edition and Forge modpacks inside an Android proot phone, orchestrated by DeepSeek Harness. Xvfb + noVNC + ARM64 launcher + offline account + modpack import.",
+  "type": "module",
+  "exports": { ".": "./index.js", "./icon": "./icon.svg" },
+  "files": ["index.js", "lib", "scripts", "docs", "cordis.patch.yml", "icon.svg", "README.md", "LICENSE"],
+  "icon": "./icon.svg",
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
+  "license": "MIT",
+  "keywords": ["dsh", "deepseek-harness", "dsh-plugin", "minecraft", "forge", "android", "termux", "proot", "arm64", "xvfb", "novnc"],
+  "engines": { "dsh": ">=0.2.2-rc.1" }
+}

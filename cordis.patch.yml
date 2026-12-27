@@ -1,0 +1,4 @@
+- insert:
+    - id: mc-phone
+      name: 'dsh-minecraft-phone'
+      config: {}

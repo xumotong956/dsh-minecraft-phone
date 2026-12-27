@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""mcctl - run real Minecraft Java / Forge on an Android proot phone.
+
+Environment (all optional):
+  MC_PHONE_HOME       home of the unprivileged launcher user        (default /home/mc)
+  MC_PHONE_DATA       launcher data dir                              (default $HOME/prismdata)
+  MC_PHONE_USER       non-root user Prism/Ely must run as          (default mc)
+  MC_PHONE_LAUNCHER   ElyPrismLauncher / PineconeMC executable      (auto-detected)
+  MC_PHONE_DISPLAY    X display                                      (default :99)
+  MC_PHONE_VNC_PORT   x11vnc port                                    (default 5900)
+  MC_PHONE_NOVNC_PORT noVNC/websockify port                          (default 6080)
+  MC_PHONE_LOG        launch log                                     (default /tmp/mc-phone-launch.log)
+"""
+import argparse, json, os, re, shutil, signal, socket, subprocess, sys, time
+
+HOME = os.environ.get('MC_PHONE_HOME', '/home/mc')
+DATA = os.environ.get('MC_PHONE_DATA', os.path.join(HOME, 'prismdata'))
+USER = os.environ.get('MC_PHONE_USER', 'mc')
+DISPLAY = os.environ.get('MC_PHONE_DISPLAY', ':99')
+VNC_PORT = int(os.environ.get('MC_PHONE_VNC_PORT', '5900'))
+NOVNC_PORT = int(os.environ.get('MC_PHONE_NOVNC_PORT', '6080'))
+LOG = os.environ.get('MC_PHONE_LOG', '/tmp/mc-phone-launch.log')
+LAUNCHER_CANDIDATES = [
+    os.environ.get('MC_PHONE_LAUNCHER', ''),
+    '/root/workspace/minecraft/pinecone/ElyPrismLauncher',
+    '/root/workspace/minecraft/prism/PrismLauncher',
+    os.path.join(HOME, 'pinecone/ElyPrismLauncher'),
+    os.path.join(HOME, 'prism/PrismLauncher'),
+    os.path.join(HOME, 'minecraft/ElyPrismLauncher'),
+]
+
+def sh(cmd, timeout=10, check=False):
+    try:
+        r = subprocess.run(cmd, shell=isinstance(cmd, str), capture_output=True, text=True, timeout=timeout)
+        return r.returncode, (r.stdout or '') + (r.stderr or '')
+    except Exception as e:
+        return -1, str(e)
+
+def read_first(path):
+    try: return open(path).read().strip()
+    except Exception: return ''
+
+def addrs():
+    _, out = sh(['hostname', '-I'], 3)
+    return [a for a in out.split() if a.count('.') == 3]
+
+def launcher():
+    for p in LAUNCHER_CANDIDATES:
+        if p and os.path.isfile(p) and os.access(p, os.X_OK):
+            return p
+    return ''
+
+def instances():
+    d = os.path.join(DATA, 'instances')
+    if not os.path.isdir(d): return []
+    out = []
+    for n in sorted(os.listdir(d)):
+        cfg = os.path.join(d, n, 'instance.cfg')
+        if os.path.isfile(cfg):
+            name = ''
+            for line in open(cfg, errors='ignore'):
+                if line.startswith('name='): name = line.strip().split('=', 1)[1]; break
+            out.append({'id': n, 'name': name or n})
+    return out
+
+def procs():
+    _, out = sh(['ps', '-eo', 'pid,rss,pcpu,args'], 5)
+    rows = []
+    for line in out.splitlines()[1:]:
+        m = re.match(r'\s*(\d+)\s+(\d+)\s+([\d.]+)\s+(.*)', line)
+        if not m: continue
+        cmd = m.group(4)
+        if any(k in cmd for k in ('ElyPrismLauncher', 'elyprismlauncher', 'prismlauncher', 'java ...EntryPoint', 'Xvfb ' + DISPLAY, 'x11vnc', 'websockify', 'net.minecraft.client.main.Main', 'org.minecraftforge')):
+            rows.append({'pid': int(m.group(1)), 'rss_kb': int(m.group(2)), 'cpu': float(m.group(3)), 'cmd': cmd[:160]})
+    return rows
+
+def port_open(port):
+    s = socket.socket(); s.settimeout(0.4)
+    try: return s.connect_ex(('127.0.0.1', port)) == 0
+    finally: s.close()
+
+def vnc_urls():
+    ips = addrs()
+    return [f'http://{ip}:{NOVNC_PORT}/vnc.html?autoconnect=1&resize=scale' for ip in ips] + [f'http://127.0.0.1:{NOVNC_PORT}/vnc.html?autoconnect=1&resize=scale']
+
+def ensure_display():
+    # Xvfb
+    if not port_open(6000 + int(DISPLAY.lstrip(':') or 99)) and not any('Xvfb ' + DISPLAY in p['cmd'] for p in procs()):
+        subprocess.Popen(['Xvfb', DISPLAY, '-screen', '0', '1280x720x24', '-ac', '+extension', 'GLX', '+render', '-noreset'], stdout=open('/tmp/mc-phone-xvfb.log', 'ab'), stderr=subprocess.STDOUT, start_new_session=True)
+        time.sleep(2)
+    # x11vnc
+    if not port_open(VNC_PORT):
+        subprocess.Popen(['x11vnc', '-display', DISPLAY, '-forever', '-shared', '-nopw', '-rfbport', str(VNC_PORT), '-noxdamage'], stdout=open('/tmp/mc-phone-x11vnc.log', 'ab'), stderr=subprocess.STDOUT, start_new_session=True)
+        time.sleep(1)
+    # noVNC
+    if not port_open(NOVNC_PORT):
+        subprocess.Popen(['websockify', '--web=/usr/share/novnc', str(NOVNC_PORT), f'127.0.0.1:{VNC_PORT}'], stdout=open('/tmp/mc-phone-websockify.log', 'ab'), stderr=subprocess.STDOUT, start_new_session=True)
+        time.sleep(1)
+    return {'display': DISPLAY, 'vnc': port_open(VNC_PORT), 'novnc': port_open(NOVNC_PORT)}
+
+def java_for(instance):
+    cfg = os.path.join(DATA, 'instances', instance, 'instance.cfg')
+    if os.path.isfile(cfg):
+        for line in open(cfg, errors='ignore'):
+            if line.startswith('JavaPath='):
+                p = line.strip().split('=', 1)[1]
+                if p and os.path.isfile(p): return p
+    for p in ('/usr/lib/jvm/java-17-openjdk-arm64/bin/java', '/usr/bin/java'):
+        if os.path.isfile(p): return p
+    return ''
+
+def cmd_check(args):
+    env = {
+        'arch': sh(['uname', '-m'], 2)[1].strip(), 'cores': os.cpu_count(), 'launcher': launcher(),
+        'data': DATA, 'instances': instances(), 'java': java_for('gods') if instances() else '',
+        'xvfb': port_open(6000 + int(DISPLAY.lstrip(':') or 99) - 100) if False else any('Xvfb ' + DISPLAY in p['cmd'] for p in procs()),
+        'vnc': port_open(VNC_PORT), 'novnc': port_open(NOVNC_PORT), 'vnc_urls': vnc_urls(),
+        'mem': sh(['free', '-m'], 3)[1].splitlines()[1] if sh(['free', '-m'], 3)[1] else '',
+        'disk': sh(['df', '-h', '/'], 3)[1].splitlines()[-1] if sh(['df', '-h', '/'], 3)[1] else '',
+        'processes': procs(),
+    }
+    return {'ok': True, **env}
+
+def cmd_status(args):
+    log = ''
+    try: log = ''.join(open(LOG, errors='ignore').readlines()[-25:])
+    except Exception: pass
+    return {'ok': True, 'processes': procs(), 'vnc_urls': vnc_urls(), 'log_tail': log, 'log_file': LOG}
+
+def cmd_launch(args):
+    if not launcher(): return {'ok': False, 'error': 'launcher not found; set MC_PHONE_LAUNCHER (ElyPrismLauncher/PineconeMC recommended)'}
+    if not instances(): return {'ok': False, 'error': 'no instances under ' + os.path.join(DATA, 'instances')}
+    if args.instance not in [i['id'] for i in instances()]: return {'ok': False, 'error': 'instance not found: ' + args.instance}
+    disp = ensure_display()
+    cmdargs = [launcher(), '-d', DATA, '-l', args.instance]
+    if args.player: cmdargs += ['-a', args.player]
+    if args.server: cmdargs += ['-s', args.server]
+    inner = 'cd ' + HOME + '; export DISPLAY=' + DISPLAY + ' LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=softpipe MESA_GL_VERSION_OVERRIDE=3.3 QT_QPA_PLATFORM=xcb; exec ' + ' '.join(shlex_quote(x) for x in cmdargs)
+    if os.geteuid() == 0 and USER:
+        full = ['su', '-', USER, '-c', inner]
+    else:
+        full = ['bash', '-lc', inner]
+    with open(LOG, 'ab') as f:
+        f.write(('\n--- mc-phone launch ' + time.strftime('%F %T') + ' ---\n').encode())
+        p = subprocess.Popen(full, stdout=f, stderr=subprocess.STDOUT, start_new_session=True)
+    time.sleep(2)
+    return {'ok': True, 'pid': p.pid, 'launcher': launcher(), 'display': disp, 'vnc_urls': vnc_urls(), 'log': LOG, 'note': 'Forge first launch can take 5-10 minutes on CPU'}
+
+def shlex_quote(s):
+    import shlex; return shlex.quote(s)
+
+def cmd_stop(args):
+    _, out = sh(['ps', '-eo', 'pid,args'], 5)
+    killed = []
+    for line in out.splitlines():
+        if any(k in line for k in ('ElyPrismLauncher', 'elyprismlauncher', 'prismlauncher', 'EntryPoint', 'Xvfb ' + DISPLAY, 'x11vnc', 'websockify')):
+            try:
+                pid = int(line.split()[0]); os.kill(pid, signal.SIGKILL); killed.append(pid)
+            except Exception: pass
+    time.sleep(1)
+    return {'ok': True, 'killed': killed, 'processes': procs()}
+
+def cmd_import(args):
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'import_mrpack.py')
+    if not os.path.isfile(script): return {'ok': False, 'error': 'import_mrpack.py missing'}
+    cmd = [sys.executable, script, args.pack, args.instance]
+    if args.java: cmd += ['--java', args.java]
+    r = subprocess.run(cmd, text=True)
+    return {'ok': r.returncode == 0, 'returncode': r.returncode, 'instance': args.instance, 'note': 'instance prepared under ' + os.path.join(DATA, 'instances', args.instance)}
+
+def main():
+    ap = argparse.ArgumentParser(prog='mcctl')
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    p = sub.add_parser('check'); p.set_defaults(fn=cmd_check)
+    p = sub.add_parser('status'); p.set_defaults(fn=cmd_status)
+    p = sub.add_parser('launch')
+    p.add_argument('--instance', default='gods'); p.add_argument('--player', default='Player'); p.add_argument('--server', default='')
+    p.set_defaults(fn=cmd_launch)
+    p = sub.add_parser('stop'); p.set_defaults(fn=cmd_stop)
+    p = sub.add_parser('import')
+    p.add_argument('pack'); p.add_argument('instance'); p.add_argument('--java', default='')
+    p.set_defaults(fn=cmd_import)
+    a = ap.parse_args()
+    res = a.fn(a)
+    print(json.dumps(res, ensure_ascii=False))
+    sys.exit(0 if res.get('ok', False) else 1)
+
+if __name__ == '__main__':
+    main()
